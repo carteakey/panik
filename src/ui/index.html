@@ -1,220 +1,442 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>panik — Homelab Incident &amp; Agent Board</title>
+  <title>KALM — panik</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b0e14;
-      --panel: #131823;
-      --panel-2: #1a2130;
-      --border: #273145;
-      --text: #e6ecf5;
-      --muted: #93a1b8;
-      --red: #f87171;
-      --amber: #fbbf24;
-      --blue: #60a5fa;
-      --purple: #a78bfa;
-      --green: #34d399;
-      --pink: #f472b6;
+      --bg: #F3EFE6;
+      --dot: #CFC8B8;
+      --surface: #FAF7F0;
+      --surface-2: #EFE9DC;
+      --ink: #141413;
+      --muted: #57534E;
+      --hairline: #D6CFC2;
+      --border-strong: #141413;
+      --red: #D92D20;
+      --red-bg: #FDECEC;
+      --amber: #B45309;
+      --amber-bg: #FEF3C7;
+      --sage: #15803D;
+      --sage-bg: #DCFCE7;
+      --shadow: 4px 4px 0 #141413;
+      --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+      --font-mono: "Ioskeley Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+
+    html[data-theme="rack"] {
+      --bg: #161614;
+      --dot: #2A2925;
+      --surface: #1E1D1A;
+      --surface-2: #262521;
+      --ink: #EFECE4;
+      --muted: #A39E93;
+      --hairline: #34322C;
+      --border-strong: #EFECE4;
+      --red: #F04438;
+      --red-bg: #361715;
+      --amber: #F59E0B;
+      --amber-bg: #33250B;
+      --sage: #22C55E;
+      --sage-bg: #122B1B;
+      --shadow: 4px 4px 0 #000000;
+    }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--ink);
       line-height: 1.45;
+      min-height: 100vh;
     }
+
     header {
       position: sticky;
       top: 0;
-      z-index: 10;
-      background: rgba(11, 14, 20, 0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 2px solid var(--border-strong);
       padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
     }
+
     .brand {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
+      flex-wrap: wrap;
     }
+
     .brand img {
-      width: 30px;
-      height: 30px;
-      border-radius: 7px;
+      width: 34px;
+      height: 34px;
       display: block;
     }
-    .brand h1 {
+
+    .masthead {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .masthead h1 {
       margin: 0;
-      font-size: 1.35rem;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1;
       letter-spacing: -0.02em;
     }
-    .vibe {
-      font-size: 0.76rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      padding: 4px 10px;
-      border-radius: 999px;
+
+    .serial {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
       text-transform: uppercase;
+    }
+
+    .vibe-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      padding: 4px 10px;
+      border-radius: 2px;
       cursor: pointer;
       user-select: none;
     }
-    @keyframes panikPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.35); }
-      50% { box-shadow: 0 0 0 6px rgba(248, 113, 113, 0); }
+
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 1px;
+      background: var(--sage);
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
     }
-    .vibe-kalm { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
-    .vibe-mild { background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
-    .vibe-full { background: rgba(248, 113, 113, 0.18); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); animation: panikPulse 2s infinite; }
+
+    .vibe-wrap.vibe-kalm { border-color: var(--sage); background: var(--sage-bg); color: var(--sage); }
+    .vibe-wrap.vibe-kalm .led { background: var(--sage); }
+
+    .vibe-wrap.vibe-mild { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
+    .vibe-wrap.vibe-mild .led { background: var(--amber); }
+
+    .vibe-wrap.vibe-full { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+    .vibe-wrap.vibe-full .led { background: var(--red); animation: ledBlink 1s steps(2, start) infinite; }
+
+    @keyframes ledBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    .vibe-label {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .quip-line {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
+
     select, input, textarea, button {
-      font: inherit;
-      color: var(--text);
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.85rem;
+      font-family: var(--font-mono);
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
     }
+
+    input, textarea, select {
+      background: var(--bg);
+    }
+
     button {
       cursor: pointer;
-      background: var(--panel-2);
+      background: var(--surface-2);
       font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
-    button:hover { border-color: var(--blue); }
-    button.primary { background: #e11d48; border-color: #f43f5e; color: #fff; }
-    button.danger { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.45); color: var(--red); }
-    button.success { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+
+    button:hover {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    button.primary {
+      background: var(--red);
+      border-color: var(--border-strong);
+      color: #FAF7F0;
+    }
+
+    button.primary:hover {
+      background: #B91C1C;
+      color: #FAF7F0;
+    }
+
+    button.success {
+      background: var(--sage-bg);
+      border-color: var(--sage);
+      color: var(--sage);
+    }
+
+    button.success:hover {
+      background: var(--sage);
+      color: #FAF7F0;
+    }
+
+    button.danger {
+      background: var(--red-bg);
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    button.danger:hover {
+      background: var(--red);
+      color: #FAF7F0;
+    }
+
     main {
-      padding: 18px 20px 48px;
-      max-width: 1480px;
+      padding: 20px 20px 56px;
+      max-width: 1500px;
       margin: 0 auto;
     }
+
     .board {
       display: grid;
       grid-template-columns: repeat(4, minmax(240px, 1fr));
       gap: 14px;
       align-items: start;
     }
+
     @media (max-width: 1080px) {
       .board { grid-template-columns: repeat(2, minmax(240px, 1fr)); }
     }
+
     @media (max-width: 640px) {
       .board { grid-template-columns: 1fr; }
     }
+
     .col {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-top-width: 4px;
+      border-radius: 2px;
       padding: 12px;
-      min-height: 220px;
+      min-height: 240px;
     }
+
+    .col-panik { border-top-color: var(--red); }
+    .col-investigating { border-top-color: var(--ink); }
+    .col-needs_human { border-top-color: var(--amber); }
+    .col-verifying { border-top-color: var(--sage); }
+
     .col-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
-      font-size: 0.82rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
-      color: var(--muted);
     }
+
     .col-count {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 1px 8px;
-      font-size: 0.75rem;
-      color: var(--text);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      border-radius: 2px;
+      padding: 0 7px;
+      font-size: 0.74rem;
     }
+
     .cards { display: flex; flex-direction: column; gap: 10px; }
+
     .card {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-left-width: 4px;
+      border-radius: 2px;
+      padding: 10px 11px;
       cursor: pointer;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
+
     .card:hover, .card.focused {
-      border-color: var(--blue);
-      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35);
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 var(--border-strong);
     }
+
+    .card-sev-p0 { border-left-color: var(--red); }
+    .card-sev-p1 { border-left-color: var(--amber); }
+    .card-sev-p2 { border-left-color: var(--ink); }
+    .card-sev-p3 { border-left-color: var(--muted); }
+
     .card-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
       margin-bottom: 5px;
-      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
     }
-    .card-id { color: var(--muted); font-family: ui-monospace, monospace; font-weight: 700; }
-    .card-title { font-weight: 650; font-size: 0.93rem; margin-bottom: 6px; }
-    .badges { display: flex; flex-wrap: wrap; gap: 5px; font-size: 0.72rem; }
-    .badge {
-      padding: 1px 7px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--panel);
+
+    .card-id {
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .card-title {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 1rem;
+      line-height: 1.25;
+      margin-bottom: 8px;
+    }
+
+    .stamps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stamp {
+      padding: 1px 6px;
+      border: 1px solid var(--hairline);
+      border-radius: 2px;
+      background: var(--surface);
       color: var(--muted);
     }
-    .sev-p0 { background: rgba(248, 113, 113, 0.22); color: var(--red); border-color: rgba(248, 113, 113, 0.5); font-weight: 800; }
-    .sev-p1 { background: rgba(251, 191, 36, 0.18); color: var(--amber); border-color: rgba(251, 191, 36, 0.45); font-weight: 700; }
-    .sev-p2 { background: rgba(96, 165, 250, 0.16); color: var(--blue); border-color: rgba(96, 165, 250, 0.4); }
-    .sev-p3 { background: rgba(147, 161, 184, 0.14); color: var(--muted); }
-    .conf-verified { background: rgba(52, 211, 153, 0.16); color: var(--green); border-color: rgba(52, 211, 153, 0.4); }
-    .conf-hypothesis { background: rgba(96, 165, 250, 0.16); color: var(--blue); border-color: rgba(96, 165, 250, 0.4); }
-    .conf-ruled_out { background: rgba(147, 161, 184, 0.12); color: var(--muted); text-decoration: line-through; }
-    .lease { margin-top: 6px; font-size: 0.76rem; color: var(--purple); }
-    .empty { color: var(--muted); font-size: 0.84rem; padding: 18px 6px; text-align: center; }
-    .kalm-section { margin-top: 24px; }
-    .kalm-section h2 { font-size: 0.95rem; color: var(--muted); margin: 0 0 10px; }
+
+    .sev-p0 { border-color: var(--red); background: var(--red-bg); color: var(--red); font-weight: 700; }
+    .sev-p1 { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); font-weight: 700; }
+    .sev-p2 { border-color: var(--border-strong); color: var(--ink); font-weight: 600; }
+    .sev-p3 { border-color: var(--hairline); color: var(--muted); }
+
+    .conf-verified { border-color: var(--sage); background: var(--sage-bg); color: var(--sage); font-weight: 700; }
+    .conf-hypothesis { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
+    .conf-ruled_out { border-color: var(--hairline); color: var(--muted); text-decoration: line-through; }
+
+    .lease {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--amber);
+    }
+
+    .empty {
+      font-family: var(--font-mono);
+      color: var(--muted);
+      font-size: 0.78rem;
+      padding: 22px 8px;
+      text-align: center;
+      border: 1px dashed var(--hairline);
+    }
+
+    .kalm-section { margin-top: 26px; }
+    .kalm-section h2 {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+
     .kalm-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 10px;
     }
+
     dialog {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 2px solid var(--border-strong);
+      border-radius: 2px;
+      box-shadow: var(--shadow);
       max-width: 740px;
       width: 94vw;
       padding: 18px 20px;
     }
-    dialog::backdrop { background: rgba(0, 0, 0, 0.68); }
+
+    dialog::backdrop { background: rgba(20, 20, 19, 0.55); }
+
     .drawer-head {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-strong);
       padding-bottom: 12px;
       margin-bottom: 12px;
     }
+
+    .drawer-head h2 {
+      font-family: var(--font-display);
+      margin: 4px 0 0;
+      font-size: 1.25rem;
+    }
+
     .field-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
       margin-bottom: 12px;
     }
-    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
     .timeline {
       display: flex;
       flex-direction: column;
@@ -223,57 +445,68 @@
       overflow-y: auto;
       margin: 10px 0 14px;
     }
+
     .event-row {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--hairline);
+      border-left: 3px solid var(--border-strong);
+      border-radius: 2px;
       padding: 8px 10px;
-      font-size: 0.83rem;
+      font-size: 0.84rem;
     }
+
     .event-meta {
-      font-size: 0.74rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
       color: var(--muted);
-      margin-bottom: 3px;
+      margin-bottom: 4px;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
       align-items: center;
     }
+
     .cmd-chip {
       display: inline-block;
-      margin: 4px 4px 0 0;
+      margin: 5px 4px 0 0;
       padding: 2px 6px;
-      border-radius: 6px;
-      font-family: ui-monospace, monospace;
-      font-size: 0.74rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: #c7d2fe;
+      border-radius: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+      color: var(--ink);
     }
+
     .approval-box {
-      background: rgba(251, 191, 36, 0.08);
-      border: 1px solid rgba(251, 191, 36, 0.35);
-      border-radius: 10px;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber);
+      border-left-width: 4px;
+      border-radius: 2px;
       padding: 10px 12px;
       margin-bottom: 10px;
     }
+
     .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
     pre {
       background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      border-radius: 2px;
       padding: 10px;
       overflow-x: auto;
-      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
       white-space: pre-wrap;
     }
+
     kbd {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 5px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
       padding: 1px 6px;
-      font-family: ui-monospace, monospace;
-      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
     }
   </style>
 </head>
@@ -281,13 +514,19 @@
   <header>
     <div class="brand">
       <img src="/logo.svg" alt="panik logo" />
-      <h1>panik</h1>
-      <span id="vibeBadge" class="vibe vibe-kalm" title="Click for a fresh SRE quip">KALM</span>
-      <span id="quipText" style="color:var(--muted);font-size:0.84rem"></span>
-      <span id="summaryText" style="color:var(--muted);font-size:0.84rem"></span>
+      <div class="masthead">
+        <h1>panik.</h1>
+        <span class="serial">UNIT 4911 • WAL-SQLITE • MCP/12</span>
+      </div>
+      <div id="vibeBadge" class="vibe-wrap vibe-kalm" title="Click for a fresh SRE quip">
+        <span class="led"></span>
+        <span id="vibeLabel" class="vibe-label">KALM</span>
+      </div>
+      <span id="quipText" class="quip-line"></span>
+      <span id="summaryText" class="quip-line"></span>
     </div>
     <div class="controls">
-      <input id="searchInput" type="search" placeholder="Search ( / )" style="width:170px" />
+      <input id="searchInput" type="search" placeholder="Search ( / )" style="width:155px" />
       <select id="hostFilter"><option value="">All hosts</option></select>
       <select id="kindFilter">
         <option value="">All kinds</option>
@@ -298,12 +537,13 @@
         <option value="drift">drift</option>
         <option value="manual">manual</option>
       </select>
-      <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text)">
+      <label style="flex-direction:row;align-items:center;gap:5px;color:var(--ink)">
         <input type="checkbox" id="showKalm" /> KALM
       </label>
+      <button id="themeBtn" title="Toggle Paper / Rack theme (t)">Rack</button>
       <button id="mcpBtn" title="MCP &amp; Webhook snippets (m)">MCP</button>
       <button id="helpBtn" title="Keyboard shortcuts (?)">?</button>
-      <button id="refreshBtn" title="Refresh (r)">Refresh</button>
+      <button id="refreshBtn" title="Refresh (r)">Sync</button>
       <button id="newBtn" class="primary" title="File Panik (n)">+ File Panik</button>
     </div>
   </header>
@@ -311,14 +551,14 @@
   <main>
     <div class="board" id="board"></div>
     <section class="kalm-section" id="kalmSection" style="display:none">
-      <h2>KALM / SNOOZED</h2>
+      <h2>KALM / SNOOZED ARCHIVE</h2>
       <div class="kalm-grid" id="kalmGrid"></div>
     </section>
   </main>
 
   <dialog id="newDialog">
     <div class="drawer-head">
-      <h2 style="margin:0;font-size:1.1rem">File New Panik</h2>
+      <h2>File New Panik Ticket</h2>
       <button type="button" onclick="document.getElementById('newDialog').close()">Close</button>
     </div>
     <form id="newForm">
@@ -347,7 +587,7 @@
       </div>
       <label>Summary <textarea name="summary" rows="3" placeholder="Symptoms, links, commands tried..."></textarea></label>
       <div class="row-actions" style="justify-content:flex-end;margin-top:12px">
-        <button type="submit" class="primary">File Card</button>
+        <button type="submit" class="primary">Dispatch Card</button>
       </div>
     </form>
   </dialog>
@@ -358,7 +598,7 @@
 
   <dialog id="mcpDialog">
     <div class="drawer-head">
-      <h2 style="margin:0;font-size:1.1rem">MCP &amp; Webhook Setup</h2>
+      <h2>MCP &amp; Webhook Setup</h2>
       <button type="button" onclick="document.getElementById('mcpDialog').close()">Close</button>
     </div>
     <div id="mcpBody"></div>
@@ -366,17 +606,18 @@
 
   <dialog id="helpDialog">
     <div class="drawer-head">
-      <h2 style="margin:0;font-size:1.1rem">Keyboard Shortcuts</h2>
+      <h2>Keyboard Shortcuts</h2>
       <button type="button" onclick="document.getElementById('helpDialog').close()">Close</button>
     </div>
-    <ul style="margin:0;padding-left:18px;color:var(--muted);line-height:1.85">
+    <ul style="margin:0;padding-left:18px;color:var(--muted);line-height:1.9;font-family:var(--font-mono);font-size:0.82rem">
       <li><kbd>/</kbd> Focus search filter</li>
-      <li><kbd>j</kbd> / <kbd>k</kbd> Move focus between visible cards</li>
-      <li><kbd>Enter</kbd> or <kbd>o</kbd> Open focused card</li>
-      <li><kbd>n</kbd> File new panik card</li>
-      <li><kbd>m</kbd> Open MCP &amp; Webhook setup snippets</li>
-      <li><kbd>r</kbd> Refresh board</li>
-      <li><kbd>?</kbd> Show shortcuts • <kbd>Esc</kbd> Close dialog</li>
+      <li><kbd>j</kbd> / <kbd>k</kbd> Move focus between tickets</li>
+      <li><kbd>Enter</kbd> or <kbd>o</kbd> Open focused ticket</li>
+      <li><kbd>n</kbd> File new panik ticket</li>
+      <li><kbd>m</kbd> MCP &amp; Webhook setup + ntfy test</li>
+      <li><kbd>t</kbd> Toggle Archival Paper / Graphite Rack theme</li>
+      <li><kbd>r</kbd> Sync board</li>
+      <li><kbd>?</kbd> Show shortcuts • <kbd>Esc</kbd> Close modal</li>
     </ul>
   </dialog>
 
@@ -393,7 +634,7 @@
       "Have you tried turning HDMI off and on again?",
       "403 SELF_APPROVAL_FORBIDDEN — nice try, agent.",
       "DNS is innocent until proven guilty (it's DNS).",
-      "It works on localhost. Good luck, production.",
+      "Works on localhost. Good luck, production.",
       "Touch grass while the probes are green.",
     ];
 
@@ -401,6 +642,14 @@
     let currentCardId = null;
     let visibleCardIds = [];
     let focusedIndex = -1;
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("panik_theme", theme);
+      document.getElementById("themeBtn").textContent = theme === "paper" ? "Rack" : "Paper";
+    }
+
+    applyTheme(localStorage.getItem("panik_theme") || "paper");
 
     function getToken() {
       return localStorage.getItem("panik_token") || "";
@@ -440,23 +689,23 @@
       const mins = card.lease_expires_at
         ? Math.max(0, Math.round((Date.parse(card.lease_expires_at) - Date.now()) / 60000))
         : 0;
-      return `claimed by ${card.claimed_by} (${mins}m left)`;
+      return `LEASE: ${card.claimed_by} (${mins}m)`;
     }
 
     function renderCard(card) {
       const idx = visibleCardIds.indexOf(card.id);
       const focusedClass = idx === focusedIndex ? " focused" : "";
       return `
-        <div class="card${focusedClass}" data-card-id="${esc(card.id)}" onclick="openDetail('${esc(card.id)}')">
+        <div class="card card-sev-${esc(card.severity)}${focusedClass}" data-card-id="${esc(card.id)}" onclick="openDetail('${esc(card.id)}')">
           <div class="card-top">
             <span class="card-id">${esc(card.id)}</span>
-            <span class="badge sev-${esc(card.severity)}">${esc(card.severity.toUpperCase())}</span>
+            <span class="stamp sev-${esc(card.severity)}">${esc(card.severity)}</span>
           </div>
           <div class="card-title">${esc(card.title)}</div>
-          <div class="badges">
-            <span class="badge">${esc(card.host)}</span>
-            <span class="badge">${esc(card.kind)}</span>
-            <span class="badge">${esc(card.autonomy)}</span>
+          <div class="stamps">
+            <span class="stamp">${esc(card.host)}</span>
+            <span class="stamp">${esc(card.kind)}</span>
+            <span class="stamp">${esc(card.autonomy)}</span>
           </div>
           ${card.claimed_by ? `<div class="lease">${esc(leaseText(card))}</div>` : ""}
         </div>
@@ -490,21 +739,21 @@
         ]);
 
         const vibeEl = document.getElementById("vibeBadge");
-        vibeEl.textContent = stats.vibe;
-        vibeEl.className = "vibe " + (
+        document.getElementById("vibeLabel").textContent = stats.vibe;
+        vibeEl.className = "vibe-wrap " + (
           stats.vibe === "FULL PANIK" ? "vibe-full" : stats.vibe === "MILD PANIK" ? "vibe-mild" : "vibe-kalm"
         );
         document.title =
           stats.vibe === "FULL PANIK"
-            ? `🔥 FULL PANIK (${stats.total_open}) — panik`
+            ? `FULL PANIK (${stats.total_open}) — panik`
             : stats.vibe === "MILD PANIK"
-              ? `😬 MILD PANIK (${stats.total_open}) — panik`
+              ? `MILD PANIK (${stats.total_open}) — panik`
               : "KALM — panik";
         if (quipIndex < 0) {
           document.getElementById("quipText").textContent = stats.quip || "";
         }
         document.getElementById("summaryText").textContent =
-          `• ${stats.total_open} open • ${stats.pending_approvals} approvals`;
+          `[${stats.total_open} OPEN / ${stats.pending_approvals} GATES]`;
 
         const hostSel = document.getElementById("hostFilter");
         const prevHost = hostSel.value;
@@ -525,7 +774,7 @@
         boardEl.innerHTML = COLUMNS.map((col) => {
           const items = listRes.cards.filter((c) => c.status === col.key);
           return `
-            <div class="col">
+            <div class="col col-${esc(col.key)}">
               <div class="col-head">
                 <span>${esc(col.label)}</span>
                 <span class="col-count">${items.length}</span>
@@ -552,7 +801,7 @@
     function renderEventMeta(ev) {
       const conf = ev.data && typeof ev.data.confidence === "string" ? ev.data.confidence : "";
       const confBadge = conf
-        ? `<span class="badge conf-${esc(conf)}">${esc(conf)}</span>`
+        ? `<span class="stamp conf-${esc(conf)}">${esc(conf)}</span>`
         : "";
       return `
         <div class="event-meta">
@@ -578,18 +827,18 @@
       document.getElementById("detailBody").innerHTML = `
         <div class="drawer-head">
           <div>
-            <div style="color:var(--muted);font-size:0.8rem">${esc(c.id)} • ${esc(c.host)} • ${esc(c.status.toUpperCase())}</div>
-            <h2 style="margin:4px 0 0;font-size:1.15rem">${esc(c.title)}</h2>
+            <div style="color:var(--muted);font-family:var(--font-mono);font-size:0.76rem">${esc(c.id)} • ${esc(c.host).toUpperCase()} • ${esc(c.status.toUpperCase())}</div>
+            <h2>${esc(c.title)}</h2>
           </div>
           <button onclick="document.getElementById('detailDialog').close()">Close</button>
         </div>
 
-        <div class="badges" style="margin-bottom:10px">
-          <span class="badge sev-${esc(c.severity)}">${esc(c.severity.toUpperCase())}</span>
-          <span class="badge">${esc(c.kind)}</span>
-          <span class="badge">autonomy: ${esc(c.autonomy)}</span>
-          <span class="badge">source: ${esc(c.source)}</span>
-          ${c.service ? `<span class="badge">service: ${esc(c.service)}</span>` : ""}
+        <div class="stamps" style="margin-bottom:10px">
+          <span class="stamp sev-${esc(c.severity)}">${esc(c.severity)}</span>
+          <span class="stamp">${esc(c.kind)}</span>
+          <span class="stamp">autonomy:${esc(c.autonomy)}</span>
+          <span class="stamp">src:${esc(c.source)}</span>
+          ${c.service ? `<span class="stamp">svc:${esc(c.service)}</span>` : ""}
         </div>
 
         ${c.summary ? `<pre>${esc(c.summary)}</pre>` : ""}
@@ -628,7 +877,7 @@
           </form>
         ` : ""}
 
-        <h3 style="margin:16px 0 6px;font-size:0.9rem;color:var(--muted)">Timeline</h3>
+        <h3 style="margin:16px 0 6px;font-family:var(--font-mono);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Timeline</h3>
         <div class="timeline">
           ${detail.events.map((ev) => `
             <div class="event-row">
@@ -656,18 +905,18 @@
       }, null, 2);
 
       document.getElementById("mcpBody").innerHTML = `
-        <p style="margin-top:0;color:var(--muted);font-size:0.86rem">
-          Streamable HTTP MCP endpoint: <code>${esc(origin)}/mcp</code> • Skill: <a href="/skill" target="_blank" style="color:var(--blue)">/skill</a>
+        <p style="margin-top:0;color:var(--muted);font-family:var(--font-mono);font-size:0.8rem">
+          MCP: <code>${esc(origin)}/mcp</code> • Skill: <a href="/skill" target="_blank" style="color:var(--ink)">/skill</a>
         </p>
         <div class="row-actions" style="margin-bottom:12px">
           <button type="button" onclick="testNtfy()">Test ntfy Push</button>
-          <span id="ntfyStatus" style="color:var(--muted);font-size:0.83rem;align-self:center"></span>
+          <span id="ntfyStatus" style="color:var(--muted);font-family:var(--font-mono);font-size:0.78rem;align-self:center"></span>
         </div>
-        <strong>Claude Code</strong>
+        <strong style="font-family:var(--font-mono);font-size:0.78rem">CLAUDE CODE</strong>
         <pre>claude mcp add --transport http panik ${esc(origin)}/mcp${esc(authFlag)}</pre>
-        <strong>JSON Client Config (Agents / Codex / Cursor)</strong>
+        <strong style="font-family:var(--font-mono);font-size:0.78rem">JSON CLIENT CONFIG</strong>
         <pre>${esc(jsonSnippet)}</pre>
-        <strong>Webhook Example (Generic)</strong>
+        <strong style="font-family:var(--font-mono);font-size:0.78rem">GENERIC WEBHOOK</strong>
         <pre>curl -fsS -X POST ${esc(origin)}/webhooks/generic \\
   -H 'Content-Type: application/json' \\
   -d '{"title":"Service alert","host":"homelab-1","severity":"p1","kind":"service_down"}'</pre>
@@ -751,6 +1000,10 @@
       quipIndex = (quipIndex + 1) % SRE_QUIPS.length;
       document.getElementById("quipText").textContent = SRE_QUIPS[quipIndex];
     };
+    document.getElementById("themeBtn").onclick = () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "paper";
+      applyTheme(cur === "paper" ? "rack" : "paper");
+    };
     document.getElementById("newBtn").onclick = () => document.getElementById("newDialog").showModal();
     document.getElementById("mcpBtn").onclick = openMcpModal;
     document.getElementById("helpBtn").onclick = () => document.getElementById("helpDialog").showModal();
@@ -787,6 +1040,8 @@
         document.getElementById("newDialog").showModal();
       } else if (ev.key === "m") {
         openMcpModal();
+      } else if (ev.key === "t") {
+        document.getElementById("themeBtn").click();
       } else if (ev.key === "r") {
         refresh();
       } else if (ev.key === "?") {

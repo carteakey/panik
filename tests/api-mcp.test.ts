@@ -60,7 +60,7 @@ describe("HTTP API & Streamable MCP", () => {
 
     const uiRes = await fetch(`${baseUrl}/`);
     expect(uiRes.status).toBe(200);
-    expect(await uiRes.text()).toContain("<title>panik");
+    expect(await uiRes.text()).toContain("<title>KALM — panik</title>");
 
     const svgRes = await fetch(`${baseUrl}/favicon.svg`);
     expect(svgRes.status).toBe(200);

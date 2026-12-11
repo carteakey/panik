@@ -1,21 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
   <title>panik</title>
-  <defs>
-    <linearGradient id="panik-bg" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E11D48"/>
-      <stop offset="100%" stop-color="#881337"/>
-    </linearGradient>
-  </defs>
-  <rect width="256" height="256" rx="56" fill="url(#panik-bg)"/>
-  <rect x="10" y="10" width="236" height="236" rx="48" stroke="#FDA4AF" stroke-opacity="0.25" stroke-width="4"/>
+  <!-- Archival paper plate with heavy charcoal ink border -->
+  <rect x="8" y="8" width="240" height="240" rx="24" fill="#F3EFE6" stroke="#141413" stroke-width="12"/>
 
-  <!-- Terminal frame -->
-  <rect x="44" y="54" width="168" height="148" rx="28" fill="#11131B"/>
+  <!-- Vermilion top annunciator strip -->
+  <path d="M14 32c0-9.9 8.1-18 18-18h192c9.9 0 18 8.1 18 18v34H14V32z" fill="#D92D20"/>
+  <path d="M14 66h228" stroke="#141413" stroke-width="10"/>
 
-  <!-- Prompt chevron (>_ ) -->
-  <path d="M74 100l24 22-24 22" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M108 148h26" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>
+  <!-- Corner registration dots -->
+  <circle cx="38" cy="40" r="7" fill="#FAF7F0"/>
+  <circle cx="218" cy="40" r="7" fill="#FAF7F0"/>
+  <circle cx="38" cy="218" r="5" fill="#141413"/>
+  <circle cx="218" cy="218" r="5" fill="#141413"/>
 
-  <!-- Mint heartbeat pulse (PANIK -> KALM) -->
-  <path d="M142 126h14l11-28 14 52 11-24h16" stroke="#34D399" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Prompt chevron (>_) in charcoal ink -->
+  <path d="M54 118l30 26-30 26" stroke="#141413" stroke-width="16" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M94 172h32" stroke="#141413" stroke-width="16" stroke-linecap="square"/>
+
+  <!-- Stepped studio-sage pulse wave (PANIK -> KALM) -->
+  <path d="M138 148h16l10-38 14 66 12-28h22" stroke="#15803D" stroke-width="14" stroke-linecap="square" stroke-linejoin="miter"/>
 </svg>
