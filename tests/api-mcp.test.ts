@@ -209,4 +209,233 @@ describe("HTTP API & Streamable MCP", () => {
     );
     expect(JSON.parse(resolved.result.content[0].text).card.status).toBe("kalm");
   });
+
+  test("enforces PANIK_HUMAN_TOKEN on /api/approvals/:id/decide and applies WIKI_HOST_ALIASES", async () => {
+    const gatedStore = new PanikStore(":memory:");
+    const gatedConfig = loadConfig({
+      PORT: "0",
+      DB_PATH: ":memory:",
+      PANIK_HUMAN_TOKEN: "human-only-secret",
+      WIKI_HOST_ALIASES: "yeti=kpc,pi=rpi",
+    });
+    const gatedServer = Bun.serve({
+      port: 0,
+      fetch: createApp({ store: gatedStore, config: gatedConfig }),
+    });
+    const gatedUrl = `http://127.0.0.1:${gatedServer.port}`;
+
+    try {
+      const { card } = gatedStore.fileCard({
+        title: "CUDA driver mismatch",
+        host: "yeti",
+        kind: "hardware_os",
+        severity: "p2",
+      });
+      const { approval } = gatedStore.requestApproval(card.id, {
+        requestedBy: "labot",
+        action: "Reboot host",
+        plan: "sudo reboot",
+        risk: "high",
+      });
+
+      // Missing X-Panik-Human-Token -> 403 HUMAN_TOKEN_REQUIRED
+      const missingRes = await fetch(`${gatedUrl}/api/approvals/${approval.id}/decide`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: "approved", decidedBy: "operator" }),
+      });
+      expect(missingRes.status).toBe(403);
+      const missingJson = (await missingRes.json()) as { error: string; message: string };
+      expect(missingJson.error).toBe("HUMAN_TOKEN_REQUIRED");
+
+      // Wrong X-Panik-Human-Token -> 403 HUMAN_TOKEN_REQUIRED
+      const wrongRes = await fetch(`${gatedUrl}/api/approvals/${approval.id}/decide`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Panik-Human-Token": "wrong-token",
+        },
+        body: JSON.stringify({ state: "approved", decidedBy: "operator" }),
+      });
+      expect(wrongRes.status).toBe(403);
+      expect(((await wrongRes.json()) as { error: string }).error).toBe("HUMAN_TOKEN_REQUIRED");
+
+      // Correct X-Panik-Human-Token -> 200
+      const okRes = await fetch(`${gatedUrl}/api/approvals/${approval.id}/decide`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Panik-Human-Token": "human-only-secret",
+        },
+        body: JSON.stringify({ state: "approved", decidedBy: "operator", note: "Approved" }),
+      });
+      expect(okRes.status).toBe(200);
+      const okJson = (await okRes.json()) as { approval: { state: string } };
+      expect(okJson.approval.state).toBe("approved");
+
+      // HTTP GET /api/cards/:id/wiki applies WIKI_HOST_ALIASES
+      const wikiRes = await fetch(`${gatedUrl}/api/cards/${card.id}/wiki`);
+      expect(wikiRes.status).toBe(200);
+      const wikiJson = (await wikiRes.json()) as { filename: string; markdown: string };
+      expect(wikiJson.filename).toBe("kpc-cuda-driver-mismatch.md");
+      expect(wikiJson.markdown).toContain("machines: [kpc]");
+      expect(wikiJson.markdown).toContain("Related: [[machines/kpc]], [[incidents]].");
+
+      // MCP panik_export_wiki also applies WIKI_HOST_ALIASES
+      const mcpWikiRes = await fetch(`${gatedUrl}/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "tools/call",
+          params: { name: "panik_export_wiki", arguments: { id: card.id } },
+        }),
+      });
+      expect(mcpWikiRes.status).toBe(200);
+      const mcpWikiText = await mcpWikiRes.text();
+      const dataLine = mcpWikiText.split("\n").find((l) => l.startsWith("data:"));
+      const mcpWikiRpc = JSON.parse(dataLine!.slice(5).trim());
+      const mcpWikiPayload = JSON.parse(mcpWikiRpc.result.content[0].text) as {
+        filename: string;
+        markdown: string;
+      };
+      expect(mcpWikiPayload.filename).toBe("kpc-cuda-driver-mismatch.md");
+      expect(mcpWikiPayload.markdown).toContain("machines: [kpc]");
+    } finally {
+      gatedServer.stop(true);
+      gatedStore.close();
+    }
+  });
+
+  test("throttles flapping p0/p1 ntfy alerts without throttling approvals or /api/ntfy/test", async () => {
+    const receivedPushes: Array<{ title: string | null; body: string }> = [];
+    const ntfyMock = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        receivedPushes.push({
+          title: req.headers.get("title"),
+          body: await req.text(),
+        });
+        return new Response("ok", { status: 200 });
+      },
+    });
+
+    let clock = Date.parse("2026-12-11T18:00:00.000Z");
+    const flapStore = new PanikStore(":memory:", { now: () => new Date(clock) });
+    const flapConfig = loadConfig({
+      PORT: "0",
+      DB_PATH: ":memory:",
+      NTFY_URL: `http://127.0.0.1:${ntfyMock.port}`,
+      NTFY_TOPIC: "test-alerts",
+      NTFY_FLAP_COOLDOWN_MINUTES: "15",
+    });
+    const flapServer = Bun.serve({
+      port: 0,
+      fetch: createApp({ store: flapStore, config: flapConfig }),
+    });
+    const flapUrl = `http://127.0.0.1:${flapServer.port}`;
+
+    try {
+      // 1. First P1 Beszel alert -> sends ntfy push
+      const res1 = await fetch(`${flapUrl}/webhooks/beszel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "fx505 CPU critical",
+          message: "CPU at 99% (critical)",
+        }),
+      });
+      expect(res1.status).toBe(201);
+      await Bun.sleep(30);
+      expect(receivedPushes.length).toBe(1);
+
+      // Resolve via recovery webhook
+      const resRec = await fetch(`${flapUrl}/webhooks/beszel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "fx505 CPU back to normal",
+          message: "CPU is 12%",
+        }),
+      });
+      expect(resRec.status).toBe(200);
+
+      // 2. Re-fire same fingerprint 5 minutes later via POST /api/cards -> suppressed!
+      clock += 5 * 60_000;
+      const res2 = await fetch(`${flapUrl}/api/cards`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "fx505 CPU critical again",
+          host: "fx505",
+          severity: "p1",
+          fingerprint: "beszel:fx505:cpu",
+        }),
+      });
+      expect(res2.status).toBe(201);
+      const { card: card2 } = (await res2.json()) as { card: { id: string } };
+      await Bun.sleep(30);
+      expect(receivedPushes.length).toBe(1);
+
+      // 3. Approval request and /api/ntfy/test are NEVER throttled
+      const appRes = await fetch(`${flapUrl}/api/cards/${card2.id}/approvals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestedBy: "labot",
+          action: "Restart service",
+          plan: "systemctl restart foo",
+          risk: "high",
+        }),
+      });
+      expect(appRes.status).toBe(201);
+      await Bun.sleep(30);
+      expect(receivedPushes.length).toBe(2);
+      expect(receivedPushes[1]?.title).toContain("Approval Needed");
+
+      const testRes = await fetch(`${flapUrl}/api/ntfy/test`, { method: "POST" });
+      expect(testRes.status).toBe(200);
+      expect(receivedPushes.length).toBe(3);
+      expect(receivedPushes[2]?.title).toBe("[panik] ntfy test");
+
+      // Resolve card2, advance past 15m cooldown (total 16m since first push)
+      flapStore.resolveCard(card2.id, { actor: "operator", fixSummary: "Done" });
+      clock += 11 * 60_000;
+
+      // 4. Re-file via MCP panik_file after cooldown expiry -> sends ntfy push!
+      const mcpFileRes = await fetch(`${flapUrl}/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 101,
+          method: "tools/call",
+          params: {
+            name: "panik_file",
+            arguments: {
+              title: "fx505 CPU critical after cooldown",
+              host: "fx505",
+              severity: "p1",
+              fingerprint: "beszel:fx505:cpu",
+            },
+          },
+        }),
+      });
+      expect(mcpFileRes.status).toBe(200);
+      await Bun.sleep(30);
+      expect(receivedPushes.length).toBe(4);
+      expect(receivedPushes[3]?.title).toContain("fx505 CPU critical after cooldown");
+    } finally {
+      flapServer.stop(true);
+      ntfyMock.stop(true);
+      flapStore.close();
+    }
+  });
 });

@@ -279,6 +279,25 @@ export class PanikStore {
     return row;
   }
 
+  shouldNotifyFingerprint(fingerprint: string | null, cooldownMinutes: number): boolean {
+    if (!fingerprint || cooldownMinutes <= 0) return true;
+    const row = this.db
+      .query("SELECT value FROM meta WHERE key = ?")
+      .get(`ntfy_last:${fingerprint}`) as { value: string } | null;
+    if (!row) return true;
+    const parsed = Number(row.value);
+    const lastTs = Number.isFinite(parsed) ? parsed : Date.parse(row.value);
+    if (!Number.isFinite(lastTs)) return true;
+    return this.nowFn().getTime() - lastTs >= cooldownMinutes * 60_000;
+  }
+
+  recordFingerprintNotified(fingerprint: string | null): void {
+    if (!fingerprint) return;
+    this.db
+      .query("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)")
+      .run(`ntfy_last:${fingerprint}`, String(this.nowFn().getTime()));
+  }
+
   expireStaleLeasesAndSnoozes(): number {
     const now = this.nowIso();
     let changed = 0;

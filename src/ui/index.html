@@ -667,6 +667,10 @@
       return localStorage.getItem("panik_token") || "";
     }
 
+    function getHumanToken() {
+      return localStorage.getItem("panik_human_token") || "";
+    }
+
     function getActor() {
       return localStorage.getItem("panik_actor") || "human";
     }
@@ -684,7 +688,12 @@
         }
       }
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+      if (!res.ok) {
+        const err = new Error(data.message || `HTTP ${res.status}`);
+        err.status = res.status;
+        err.code = data.error;
+        throw err;
+      }
       return data;
     }
 
@@ -951,10 +960,26 @@
 
     async function decide(approvalId, state) {
       const note = prompt(`Optional note for ${state}:`) || undefined;
-      await api(`/api/approvals/${approvalId}/decide`, {
-        method: "POST",
-        body: JSON.stringify({ state, decidedBy: getActor(), note }),
-      });
+      while (true) {
+        const humanToken = getHumanToken();
+        const headers = humanToken ? { "X-Panik-Human-Token": humanToken } : {};
+        try {
+          await api(`/api/approvals/${approvalId}/decide`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ state, decidedBy: getActor(), note }),
+          });
+          break;
+        } catch (err) {
+          if (err && err.status === 403 && err.code === "HUMAN_TOKEN_REQUIRED") {
+            const entered = prompt("Human approval token required:");
+            if (entered === null) return;
+            localStorage.setItem("panik_human_token", entered.trim());
+            continue;
+          }
+          throw err;
+        }
+      }
       await refresh();
       if (currentCardId) await openDetail(currentCardId);
     }

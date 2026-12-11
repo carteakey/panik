@@ -11,9 +11,12 @@ services:
       DB_PATH: "/data/panik.db"
       PANIK_PUBLIC_URL: "${PANIK_PUBLIC_URL:-http://localhost:4911}"
       PANIK_API_TOKEN: "${PANIK_API_TOKEN:-}"
+      PANIK_HUMAN_TOKEN: "${PANIK_HUMAN_TOKEN:-}"
       NTFY_URL: "${NTFY_URL:-}"
       NTFY_TOPIC: "${NTFY_TOPIC:-homelab-alerts}"
       NTFY_TOKEN: "${NTFY_TOKEN:-}"
+      NTFY_FLAP_COOLDOWN_MINUTES: "${NTFY_FLAP_COOLDOWN_MINUTES:-15}"
+      WIKI_HOST_ALIASES: "${WIKI_HOST_ALIASES:-}"
       DEFAULT_LEASE_MINUTES: "${DEFAULT_LEASE_MINUTES:-30}"
     volumes:
       - ./data:/data

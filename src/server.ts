@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { loadConfig, type PanikConfig } from "./config.ts";
 import { PanikError, PanikStore } from "./db.ts";
 import { createPanikMcpServer } from "./mcp.ts";
-import { notifyPanik } from "./ntfy.ts";
+import { notifyNewIncidentCard, notifyPanik } from "./ntfy.ts";
 import { CardKindSchema, CardSeveritySchema, CardStatusSchema } from "./types.ts";
 import {
   handleBeszelWebhook,
@@ -69,16 +69,13 @@ function isAuthorized(req: Request, config: PanikConfig): boolean {
   return headerToken === config.apiToken;
 }
 
-function maybeNotifyWebhook(config: PanikConfig, result: WebhookResult): void {
+function maybeNotifyWebhook(
+  store: PanikStore,
+  config: PanikConfig,
+  result: WebhookResult,
+): void {
   if (!result.notify || !result.card) return;
-  const card = result.card;
-  void notifyPanik(config, {
-    title: `[PANIK ${card.severity.toUpperCase()}] ${card.title}`,
-    message: `${card.id} on ${card.host}: ${card.summary || card.title}`,
-    priority: card.severity === "p0" ? "urgent" : "high",
-    tags: ["rotating_light", card.host],
-    clickUrl: `${config.publicUrl}/#${card.id}`,
-  });
+  notifyNewIncidentCard(store, config, result.card);
 }
 
 export function createApp(opts: { store: PanikStore; config: PanikConfig }) {
@@ -214,13 +211,7 @@ export function createApp(opts: { store: PanikStore; config: PanikConfig }) {
         const body = await readJsonBody(req);
         const result = store.fileCard(body as Parameters<PanikStore["fileCard"]>[0]);
         if (!result.deduplicated && (result.card.severity === "p0" || result.card.severity === "p1")) {
-          void notifyPanik(config, {
-            title: `[PANIK ${result.card.severity.toUpperCase()}] ${result.card.title}`,
-            message: `${result.card.id} on ${result.card.host}: ${result.card.summary || result.card.title}`,
-            priority: result.card.severity === "p0" ? "urgent" : "high",
-            tags: ["rotating_light", result.card.host],
-            clickUrl: `${config.publicUrl}/#${result.card.id}`,
-          });
+          notifyNewIncidentCard(store, config, result.card);
         }
         return json(result, result.deduplicated ? 200 : 201);
       }
@@ -242,7 +233,7 @@ export function createApp(opts: { store: PanikStore; config: PanikConfig }) {
         if (method === "GET" && sub === "wiki") {
           const detail = store.getCard(id);
           if (!detail) return json({ error: "NOT_FOUND", message: `Card ${id} not found` }, 404);
-          return json(renderWikiIncident(detail));
+          return json(renderWikiIncident(detail, config.wikiHostAliases));
         }
         if (method === "POST" && sub === "claim") {
           const body = await readJsonBody(req);
@@ -293,6 +284,15 @@ export function createApp(opts: { store: PanikStore; config: PanikConfig }) {
 
       const approvalMatch = path.match(/^\/api\/approvals\/(\d+)\/decide$/);
       if (method === "POST" && approvalMatch) {
+        if (config.humanToken) {
+          const provided = req.headers.get("x-panik-human-token")?.trim();
+          if (provided !== config.humanToken) {
+            return json(
+              { error: "HUMAN_TOKEN_REQUIRED", message: "Human approval token required" },
+              403,
+            );
+          }
+        }
         const approvalId = Number.parseInt(approvalMatch[1], 10);
         const body = await readJsonBody(req);
         return json(
@@ -306,28 +306,28 @@ export function createApp(opts: { store: PanikStore; config: PanikConfig }) {
       if (method === "POST" && path === "/webhooks/uptime-kuma") {
         const body = await readJsonBody(req);
         const result = handleUptimeKumaWebhook(store, body);
-        maybeNotifyWebhook(config, result);
+        maybeNotifyWebhook(store, config, result);
         return json(result, result.action === "filed" ? 201 : 200);
       }
 
       if (method === "POST" && path === "/webhooks/beszel") {
         const body = await readJsonBody(req);
         const result = handleBeszelWebhook(store, body);
-        maybeNotifyWebhook(config, result);
+        maybeNotifyWebhook(store, config, result);
         return json(result, result.action === "filed" ? 201 : 200);
       }
 
       if (method === "POST" && path === "/webhooks/watchtower") {
         const body = await readJsonBody(req);
         const result = handleWatchtowerWebhook(store, body);
-        maybeNotifyWebhook(config, result);
+        maybeNotifyWebhook(store, config, result);
         return json(result, result.action === "filed" ? 201 : 200);
       }
 
       if (method === "POST" && path === "/webhooks/generic") {
         const body = await readJsonBody(req);
         const result = handleGenericWebhook(store, body);
-        maybeNotifyWebhook(config, result);
+        maybeNotifyWebhook(store, config, result);
         return json(result, result.action === "filed" ? 201 : 200);
       }
 

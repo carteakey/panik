@@ -108,28 +108,47 @@ export function handleUptimeKumaWebhook(
   };
 }
 
+const BESZEL_RESOLVED_RE =
+  /\b(resolved|back to normal|recovered|below threshold|returned to normal|is back up|connection restored|is up)\b/i;
+
+function inferBeszelMetric(text: string): string {
+  if (/\bcpu\b/i.test(text)) return "cpu";
+  if (/\b(memory|ram|swap)\b/i.test(text)) return "memory";
+  if (/\b(disk|disks|storage|filesystem)\b/i.test(text)) return "disk";
+  if (/\b(temp|temps|temperature|thermal)\b/i.test(text)) return "temp";
+  if (/\b(bandwidth|network|traffic)\b/i.test(text)) return "bandwidth";
+  if (/\bload\b/i.test(text)) return "load";
+  if (/\bbattery\b/i.test(text)) return "battery";
+  if (/\b(status|connection|disconnect(?:ed)?|offline|down|up)\b/i.test(text)) return "status";
+  return "health";
+}
+
 export function handleBeszelWebhook(
   store: PanikStore,
   payload: Record<string, unknown>,
 ): WebhookResult {
+  const rawTitle = str(payload.title);
+  const rawMessage = str(payload.message) ?? str(payload.body) ?? str(payload.description);
+  const combinedText = `${rawTitle ?? ""} ${rawMessage ?? ""}`.trim();
+
   const host =
     str(payload.host) ??
     str(payload.system) ??
     str(payload.hostname) ??
-    inferHost(str(payload.title) ?? str(payload.message), "fleet");
-  const metric = str(payload.metric) ?? str(payload.alert) ?? "health";
-  const title =
-    str(payload.title) ?? `${host}: ${metric} alert`;
-  const message =
-    str(payload.message) ??
-    str(payload.body) ??
-    str(payload.description) ??
-    JSON.stringify(payload);
+    (inferHost(rawTitle, "") || inferHost(rawMessage, "fleet"));
+  const metric = str(payload.metric) ?? str(payload.alert) ?? inferBeszelMetric(combinedText);
+  const title = rawTitle ?? `${host}: ${metric} alert`;
+  const message = rawMessage ?? JSON.stringify(payload);
 
   const stateRaw = str(payload.state) ?? str(payload.status);
   const fingerprint = str(payload.fingerprint) ?? `beszel:${host}:${slugify(metric)}`;
 
-  if (stateRaw && ["ok", "resolved", "normal", "up"].includes(stateRaw.toLowerCase())) {
+  const isResolved =
+    (stateRaw !== undefined &&
+      ["ok", "resolved", "normal", "up"].includes(stateRaw.toLowerCase())) ||
+    BESZEL_RESOLVED_RE.test(combinedText);
+
+  if (isResolved) {
     const resolved = store.resolveByFingerprint(fingerprint, {
       actor: "beszel",
       fixSummary: `Beszel alert cleared (${metric}): ${message}`,

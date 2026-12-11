@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { PanikConfig } from "./config.ts";
 import { PanikError, type PanikStore } from "./db.ts";
-import { notifyPanik } from "./ntfy.ts";
+import { notifyNewIncidentCard, notifyPanik } from "./ntfy.ts";
 import {
   ApprovalRiskSchema,
   AutonomyTierSchema,
@@ -154,13 +154,7 @@ export function createPanikMcpServer(store: PanikStore, config: PanikConfig): Mc
           actor: args.source ?? "agent",
         });
         if (!result.deduplicated && (result.card.severity === "p0" || result.card.severity === "p1")) {
-          void notifyPanik(config, {
-            title: `[PANIK ${result.card.severity.toUpperCase()}] ${result.card.title}`,
-            message: `${result.card.id} on ${result.card.host}: ${result.card.summary || result.card.title}`,
-            priority: result.card.severity === "p0" ? "urgent" : "high",
-            tags: ["rotating_light", result.card.host],
-            clickUrl: `${config.publicUrl}/#${result.card.id}`,
-          });
+          notifyNewIncidentCard(store, config, result.card);
         }
         return jsonContent({
           ...result,
@@ -346,7 +340,7 @@ export function createPanikMcpServer(store: PanikStore, config: PanikConfig): Mc
         if (!detail) {
           return errorContent(new PanikError("NOT_FOUND", `Card ${id} not found`, 404));
         }
-        return jsonContent(renderWikiIncident(detail));
+        return jsonContent(renderWikiIncident(detail, config.wikiHostAliases));
       } catch (err) {
         return errorContent(err);
       }

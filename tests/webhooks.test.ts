@@ -77,4 +77,83 @@ describe("webhooks", () => {
     expect(gResolve.card?.status).toBe("kalm");
     store.close();
   });
+
+  test("Beszel Shoutrrr template=json separates CPU vs Disk fingerprints and auto-resolves on recovery text", () => {
+    const store = new PanikStore(":memory:");
+
+    const cpuAlert = handleBeszelWebhook(store, {
+      title: "fx505 CPU usage above 90%",
+      message: "CPU reached 96.4% (critical)",
+    });
+    expect(cpuAlert.action).toBe("filed");
+    expect(cpuAlert.notify).toBe(true);
+    expect(cpuAlert.card?.host).toBe("fx505");
+    expect(cpuAlert.card?.service).toBe("cpu");
+    expect(cpuAlert.card?.fingerprint).toBe("beszel:fx505:cpu");
+    expect(cpuAlert.card?.severity).toBe("p1");
+
+    const diskAlert = handleBeszelWebhook(store, {
+      title: "fx505 Disk usage above 85%",
+      message: "Root filesystem at 89%",
+    });
+    expect(diskAlert.action).toBe("filed");
+    expect(diskAlert.card?.id).not.toBe(cpuAlert.card?.id);
+    expect(diskAlert.card?.host).toBe("fx505");
+    expect(diskAlert.card?.service).toBe("disk");
+    expect(diskAlert.card?.fingerprint).toBe("beszel:fx505:disk");
+
+    const memAlert = handleBeszelWebhook(store, {
+      title: "m1 RAM usage high",
+      message: "Memory at 91%",
+    });
+    expect(memAlert.card?.fingerprint).toBe("beszel:m1:memory");
+
+    const tempAlert = handleBeszelWebhook(store, {
+      title: "yeti thermal warning",
+      message: "Package temperature 88C",
+    });
+    expect(tempAlert.card?.fingerprint).toBe("beszel:yeti:temp");
+
+    const bwAlert = handleBeszelWebhook(store, {
+      title: "fx505 network spike",
+      message: "Bandwidth exceeded 900 Mbps",
+    });
+    expect(bwAlert.card?.fingerprint).toBe("beszel:fx505:bandwidth");
+
+    const connAlert = handleBeszelWebhook(store, {
+      title: "rpi disconnected",
+      message: "Agent connection lost",
+    });
+    expect(connAlert.card?.fingerprint).toBe("beszel:rpi:status");
+
+    // Recovery of CPU resolves only CPU, leaving Disk open
+    const cpuRecovered = handleBeszelWebhook(store, {
+      title: "fx505 CPU usage back to normal",
+      message: "CPU is now 14.2% (below threshold)",
+    });
+    expect(cpuRecovered.action).toBe("resolved");
+    expect(cpuRecovered.notify).toBe(false);
+    expect(cpuRecovered.card?.id).toBe(cpuAlert.card?.id);
+    expect(cpuRecovered.card?.status).toBe("kalm");
+
+    const diskStillOpen = store.getCard(diskAlert.card!.id);
+    expect(diskStillOpen?.card.status).toBe("panik");
+
+    // Recovery of Disk and connection
+    const diskRecovered = handleBeszelWebhook(store, {
+      title: "fx505 Disk usage returned to normal",
+      message: "Storage usage 70%",
+    });
+    expect(diskRecovered.action).toBe("resolved");
+    expect(diskRecovered.card?.status).toBe("kalm");
+
+    const connRestored = handleBeszelWebhook(store, {
+      title: "rpi connection restored",
+      message: "Agent is back up",
+    });
+    expect(connRestored.action).toBe("resolved");
+    expect(connRestored.card?.status).toBe("kalm");
+
+    store.close();
+  });
 });

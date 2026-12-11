@@ -12,14 +12,18 @@ function escapePipe(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
-export function renderWikiIncident(detail: CardDetail): {
+export function renderWikiIncident(
+  detail: CardDetail,
+  hostAliases: Record<string, string> = {},
+): {
   filename: string;
   markdown: string;
 } {
   const { card, events, approvals } = detail;
   const dateStr = card.created_at.slice(0, 10);
   const statusStr = card.status === "kalm" ? "resolved" : "open";
-  const hostSlug = card.host.toLowerCase();
+  const rawHost = card.host.toLowerCase();
+  const hostSlug = (hostAliases[rawHost] ?? hostAliases[card.host] ?? rawHost).toLowerCase();
   const titleSlug = slugify(card.title) || card.id.toLowerCase();
   const filename = `${hostSlug}-${titleSlug}.md`;
 

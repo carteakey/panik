@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { loadConfig } from "../src/config.ts";
 import { PanikError, PanikStore } from "../src/db.ts";
 import { renderWikiIncident } from "../src/wiki-export.ts";
 
@@ -141,6 +142,70 @@ describe("PanikStore", () => {
     const reopened = store.reopenCard(card.id, "operator", "Regressed after reboot");
     expect(reopened.status).toBe("panik");
     expect(reopened.resolved_at).toBeNull();
+    store.close();
+  });
+
+  test("tracks ntfy flap-damping cooldown per fingerprint and supports expiry", () => {
+    let clock = Date.parse("2026-12-11T17:00:00.000Z");
+    const store = new PanikStore(":memory:", {
+      now: () => new Date(clock),
+    });
+
+    // Null fingerprint or disabled cooldown never suppresses
+    expect(store.shouldNotifyFingerprint(null, 15)).toBe(true);
+    store.recordFingerprintNotified(null);
+    expect(store.shouldNotifyFingerprint("beszel:fx505:cpu", 0)).toBe(true);
+
+    // First occurrence allowed
+    expect(store.shouldNotifyFingerprint("beszel:fx505:cpu", 15)).toBe(true);
+    store.recordFingerprintNotified("beszel:fx505:cpu");
+
+    // Suppressed inside cooldown window, but other fingerprints & disabled cooldown allowed
+    expect(store.shouldNotifyFingerprint("beszel:fx505:cpu", 15)).toBe(false);
+    expect(store.shouldNotifyFingerprint("beszel:fx505:cpu", 0)).toBe(true);
+    expect(store.shouldNotifyFingerprint("beszel:fx505:disk", 15)).toBe(true);
+
+    // Still suppressed at 14m59s
+    clock += 14 * 60_000 + 59_000;
+    expect(store.shouldNotifyFingerprint("beszel:fx505:cpu", 15)).toBe(false);
+
+    // Expires at exact 15m boundary
+    clock += 1000;
+    expect(store.shouldNotifyFingerprint("beszel:fx505:cpu", 15)).toBe(true);
+    store.close();
+  });
+
+  test("resolves wiki host aliases and parses config options cleanly", () => {
+    const cfg = loadConfig({
+      NTFY_FLAP_COOLDOWN_MINUTES: "0",
+      WIKI_HOST_ALIASES: "yeti=kpc,yeti-cachy=kpc,pi=rpi",
+      PANIK_HUMAN_TOKEN: "secret-human",
+    });
+    expect(cfg.ntfyFlapCooldownMinutes).toBe(0);
+    expect(cfg.wikiHostAliases).toEqual({
+      yeti: "kpc",
+      "yeti-cachy": "kpc",
+      pi: "rpi",
+    });
+    expect(cfg.humanToken).toBe("secret-human");
+
+    const defaultCfg = loadConfig({});
+    expect(defaultCfg.ntfyFlapCooldownMinutes).toBe(15);
+    expect(defaultCfg.wikiHostAliases).toEqual({});
+    expect(defaultCfg.humanToken).toBe("");
+
+    const store = new PanikStore(":memory:");
+    const { card } = store.fileCard({
+      title: "GPU fan curve drift",
+      host: "yeti",
+      kind: "hardware_os",
+      severity: "p2",
+    });
+    const detail = store.getCard(card.id)!;
+    const wiki = renderWikiIncident(detail, cfg.wikiHostAliases);
+    expect(wiki.filename).toBe("kpc-gpu-fan-curve-drift.md");
+    expect(wiki.markdown).toContain("machines: [kpc]");
+    expect(wiki.markdown).toContain("Related: [[machines/kpc]], [[incidents]].");
     store.close();
   });
 });

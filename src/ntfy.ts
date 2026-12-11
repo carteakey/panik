@@ -1,4 +1,6 @@
 import type { PanikConfig } from "./config.ts";
+import type { PanikStore } from "./db.ts";
+import type { Card } from "./types.ts";
 
 export interface NotifyPayload {
   title: string;
@@ -41,4 +43,24 @@ export async function notifyPanik(
     console.warn("[panik] ntfy notification failed:", err);
     return false;
   }
+}
+
+export function notifyNewIncidentCard(
+  store: PanikStore,
+  config: PanikConfig,
+  card: Card,
+): boolean {
+  if (!config.ntfyUrl) return false;
+  if (!store.shouldNotifyFingerprint(card.fingerprint, config.ntfyFlapCooldownMinutes)) {
+    return false;
+  }
+  store.recordFingerprintNotified(card.fingerprint);
+  void notifyPanik(config, {
+    title: `[PANIK ${card.severity.toUpperCase()}] ${card.title}`,
+    message: `${card.id} on ${card.host}: ${card.summary || card.title}`,
+    priority: card.severity === "p0" ? "urgent" : "high",
+    tags: ["rotating_light", card.host],
+    clickUrl: `${config.publicUrl}/#${card.id}`,
+  });
+  return true;
 }
