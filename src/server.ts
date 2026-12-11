@@ -113,7 +113,7 @@ export function createApp(opts: { store: PanikStore; config: PanikConfig }) {
           status: 200,
           headers: {
             "Content-Type": "image/svg+xml; charset=utf-8",
-            "Cache-Control": "public, max-age=3600",
+            "Cache-Control": "no-cache",
           },
         });
       }
