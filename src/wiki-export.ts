@@ -25,7 +25,10 @@ export function renderWikiIncident(
   const rawHost = card.host.toLowerCase();
   const hostSlug = (hostAliases[rawHost] ?? hostAliases[card.host] ?? rawHost).toLowerCase();
   const titleSlug = slugify(card.title) || card.id.toLowerCase();
-  const filename = `${hostSlug}-${titleSlug}.md`;
+  const filename =
+    titleSlug === hostSlug || titleSlug.startsWith(`${hostSlug}-`)
+      ? `${titleSlug}.md`
+      : `${hostSlug}-${titleSlug}.md`;
 
   const timelineRows = events
     .map((ev) => {

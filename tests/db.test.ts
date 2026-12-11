@@ -206,6 +206,18 @@ describe("PanikStore", () => {
     expect(wiki.filename).toBe("kpc-gpu-fan-curve-drift.md");
     expect(wiki.markdown).toContain("machines: [kpc]");
     expect(wiki.markdown).toContain("Related: [[machines/kpc]], [[incidents]].");
+
+    const prefixedResult = store.fileCard({
+      title: "KPC Hisense HDMI-A-1 renders as 10% mini block",
+      host: "yeti",
+      kind: "hardware_os",
+      severity: "p2",
+    });
+    const prefixedWiki = renderWikiIncident(
+      store.getCard(prefixedResult.card.id)!,
+      cfg.wikiHostAliases,
+    );
+    expect(prefixedWiki.filename).toBe("kpc-hisense-hdmi-a-1-renders-as-10-mini-block.md");
     store.close();
   });
 });
