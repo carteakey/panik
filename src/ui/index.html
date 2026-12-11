@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>panik — Homelab Incident &amp; Agent Board</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel-2: #1a2130;
+      --border: #273145;
+      --text: #e6ecf5;
+      --muted: #93a1b8;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --blue: #60a5fa;
+      --purple: #a78bfa;
+      --green: #34d399;
+      --pink: #f472b6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      display: block;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+    }
+    .vibe {
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .vibe-kalm { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .vibe-mild { background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .vibe-full { background: rgba(248, 113, 113, 0.18); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    select, input, textarea, button {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+    button {
+      cursor: pointer;
+      background: var(--panel-2);
+      font-weight: 600;
+    }
+    button:hover { border-color: var(--blue); }
+    button.primary { background: #e11d48; border-color: #f43f5e; color: #fff; }
+    button.danger { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.45); color: var(--red); }
+    button.success { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+    main {
+      padding: 18px 20px 48px;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(240px, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .board { grid-template-columns: repeat(2, minmax(240px, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .board { grid-template-columns: 1fr; }
+    }
+    .col {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 220px;
+    }
+    .col-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .col-count {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 0.75rem;
+      color: var(--text);
+    }
+    .cards { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card:hover, .card.focused {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      font-size: 0.75rem;
+    }
+    .card-id { color: var(--muted); font-family: ui-monospace, monospace; font-weight: 700; }
+    .card-title { font-weight: 650; font-size: 0.93rem; margin-bottom: 6px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; font-size: 0.72rem; }
+    .badge {
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+    }
+    .sev-p0 { background: rgba(248, 113, 113, 0.22); color: var(--red); border-color: rgba(248, 113, 113, 0.5); font-weight: 800; }
+    .sev-p1 { background: rgba(251, 191, 36, 0.18); color: var(--amber); border-color: rgba(251, 191, 36, 0.45); font-weight: 700; }
+    .sev-p2 { background: rgba(96, 165, 250, 0.16); color: var(--blue); border-color: rgba(96, 165, 250, 0.4); }
+    .sev-p3 { background: rgba(147, 161, 184, 0.14); color: var(--muted); }
+    .conf-verified { background: rgba(52, 211, 153, 0.16); color: var(--green); border-color: rgba(52, 211, 153, 0.4); }
+    .conf-hypothesis { background: rgba(96, 165, 250, 0.16); color: var(--blue); border-color: rgba(96, 165, 250, 0.4); }
+    .conf-ruled_out { background: rgba(147, 161, 184, 0.12); color: var(--muted); text-decoration: line-through; }
+    .lease { margin-top: 6px; font-size: 0.76rem; color: var(--purple); }
+    .empty { color: var(--muted); font-size: 0.84rem; padding: 18px 6px; text-align: center; }
+    .kalm-section { margin-top: 24px; }
+    .kalm-section h2 { font-size: 0.95rem; color: var(--muted); margin: 0 0 10px; }
+    .kalm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+    }
+    dialog {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 740px;
+      width: 94vw;
+      padding: 18px 20px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.68); }
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      margin: 10px 0 14px;
+    }
+    .event-row {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.83rem;
+    }
+    .event-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .cmd-chip {
+      display: inline-block;
+      margin: 4px 4px 0 0;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.74rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: #c7d2fe;
+    }
+    .approval-box {
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+    }
+    kbd {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/logo.svg" alt="panik logo" />
+      <h1>panik</h1>
+      <span id="vibeBadge" class="vibe vibe-kalm">KALM</span>
+      <span id="summaryText" style="color:var(--muted);font-size:0.84rem"></span>
+    </div>
+    <div class="controls">
+      <input id="searchInput" type="search" placeholder="Search ( / )" style="width:170px" />
+      <select id="hostFilter"><option value="">All hosts</option></select>
+      <select id="kindFilter">
+        <option value="">All kinds</option>
+        <option value="service_down">service_down</option>
+        <option value="host_health">host_health</option>
+        <option value="update">update</option>
+        <option value="hardware_os">hardware_os</option>
+        <option value="drift">drift</option>
+        <option value="manual">manual</option>
+      </select>
+      <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text)">
+        <input type="checkbox" id="showKalm" /> KALM
+      </label>
+      <button id="mcpBtn" title="MCP &amp; Webhook snippets (m)">MCP</button>
+      <button id="helpBtn" title="Keyboard shortcuts (?)">?</button>
+      <button id="refreshBtn" title="Refresh (r)">Refresh</button>
+      <button id="newBtn" class="primary" title="File Panik (n)">+ File Panik</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="board" id="board"></div>
+    <section class="kalm-section" id="kalmSection" style="display:none">
+      <h2>KALM / SNOOZED</h2>
+      <div class="kalm-grid" id="kalmGrid"></div>
+    </section>
+  </main>
+
+  <dialog id="newDialog">
+    <div class="drawer-head">
+      <h2 style="margin:0;font-size:1.1rem">File New Panik</h2>
+      <button type="button" onclick="document.getElementById('newDialog').close()">Close</button>
+    </div>
+    <form id="newForm">
+      <label>Title <input name="title" required placeholder="e.g. KPC HDMI-A-1 renders at 10% scale" /></label>
+      <div class="field-grid" style="margin-top:10px">
+        <label>Host <input name="host" value="fleet" placeholder="fx505, yeti, rpi, m1" /></label>
+        <label>Service <input name="service" placeholder="optional service/unit" /></label>
+        <label>Kind
+          <select name="kind">
+            <option value="manual">manual</option>
+            <option value="service_down">service_down</option>
+            <option value="host_health">host_health</option>
+            <option value="update">update</option>
+            <option value="hardware_os">hardware_os</option>
+            <option value="drift">drift</option>
+          </select>
+        </label>
+        <label>Severity
+          <select name="severity">
+            <option value="p2">p2</option>
+            <option value="p1">p1</option>
+            <option value="p0">p0</option>
+            <option value="p3">p3</option>
+          </select>
+        </label>
+      </div>
+      <label>Summary <textarea name="summary" rows="3" placeholder="Symptoms, links, commands tried..."></textarea></label>
+      <div class="row-actions" style="justify-content:flex-end;margin-top:12px">
+        <button type="submit" class="primary">File Card</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog">
+    <div id="detailBody"></div>
+  </dialog>
+
+  <dialog id="mcpDialog">
+    <div class="drawer-head">
+      <h2 style="margin:0;font-size:1.1rem">MCP &amp; Webhook Setup</h2>
+      <button type="button" onclick="document.getElementById('mcpDialog').close()">Close</button>
+    </div>
+    <div id="mcpBody"></div>
+  </dialog>
+
+  <dialog id="helpDialog">
+    <div class="drawer-head">
+      <h2 style="margin:0;font-size:1.1rem">Keyboard Shortcuts</h2>
+      <button type="button" onclick="document.getElementById('helpDialog').close()">Close</button>
+    </div>
+    <ul style="margin:0;padding-left:18px;color:var(--muted);line-height:1.85">
+      <li><kbd>/</kbd> Focus search filter</li>
+      <li><kbd>j</kbd> / <kbd>k</kbd> Move focus between visible cards</li>
+      <li><kbd>Enter</kbd> or <kbd>o</kbd> Open focused card</li>
+      <li><kbd>n</kbd> File new panik card</li>
+      <li><kbd>m</kbd> Open MCP &amp; Webhook setup snippets</li>
+      <li><kbd>r</kbd> Refresh board</li>
+      <li><kbd>?</kbd> Show shortcuts • <kbd>Esc</kbd> Close dialog</li>
+    </ul>
+  </dialog>
+
+  <script>
+    const COLUMNS = [
+      { key: "panik", label: "PANIK" },
+      { key: "investigating", label: "INVESTIGATING" },
+      { key: "needs_human", label: "NEEDS HUMAN" },
+      { key: "verifying", label: "VERIFYING" },
+    ];
+
+    let currentCardId = null;
+    let visibleCardIds = [];
+    let focusedIndex = -1;
+
+    function getToken() {
+      return localStorage.getItem("panik_token") || "";
+    }
+
+    function getActor() {
+      return localStorage.getItem("panik_actor") || "human";
+    }
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(path, Object.assign({}, opts, { headers }));
+      if (res.status === 401) {
+        const entered = prompt("Panik API token required:");
+        if (entered !== null) {
+          localStorage.setItem("panik_token", entered.trim());
+          return api(path, opts);
+        }
+      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function leaseText(card) {
+      if (!card.claimed_by) return "";
+      const mins = card.lease_expires_at
+        ? Math.max(0, Math.round((Date.parse(card.lease_expires_at) - Date.now()) / 60000))
+        : 0;
+      return `claimed by ${card.claimed_by} (${mins}m left)`;
+    }
+
+    function renderCard(card) {
+      const idx = visibleCardIds.indexOf(card.id);
+      const focusedClass = idx === focusedIndex ? " focused" : "";
+      return `
+        <div class="card${focusedClass}" data-card-id="${esc(card.id)}" onclick="openDetail('${esc(card.id)}')">
+          <div class="card-top">
+            <span class="card-id">${esc(card.id)}</span>
+            <span class="badge sev-${esc(card.severity)}">${esc(card.severity.toUpperCase())}</span>
+          </div>
+          <div class="card-title">${esc(card.title)}</div>
+          <div class="badges">
+            <span class="badge">${esc(card.host)}</span>
+            <span class="badge">${esc(card.kind)}</span>
+            <span class="badge">${esc(card.autonomy)}</span>
+          </div>
+          ${card.claimed_by ? `<div class="lease">${esc(leaseText(card))}</div>` : ""}
+        </div>
+      `;
+    }
+
+    function updateFocusStyles() {
+      document.querySelectorAll(".card").forEach((el) => {
+        const id = el.getAttribute("data-card-id");
+        const isFocused = focusedIndex >= 0 && visibleCardIds[focusedIndex] === id;
+        el.classList.toggle("focused", isFocused);
+        if (isFocused) el.scrollIntoView({ block: "nearest" });
+      });
+    }
+
+    async function refresh() {
+      try {
+        const host = document.getElementById("hostFilter").value;
+        const kind = document.getElementById("kindFilter").value;
+        const search = document.getElementById("searchInput").value.trim();
+        const includeKalm = document.getElementById("showKalm").checked;
+        const qs = new URLSearchParams();
+        if (host) qs.set("host", host);
+        if (kind) qs.set("kind", kind);
+        if (search) qs.set("search", search);
+        if (includeKalm) qs.set("includeKalm", "true");
+
+        const [stats, listRes] = await Promise.all([
+          api("/api/stats"),
+          api(`/api/cards?${qs.toString()}`),
+        ]);
+
+        const vibeEl = document.getElementById("vibeBadge");
+        vibeEl.textContent = stats.vibe;
+        vibeEl.className = "vibe " + (
+          stats.vibe === "FULL PANIK" ? "vibe-full" : stats.vibe === "MILD PANIK" ? "vibe-mild" : "vibe-kalm"
+        );
+        document.getElementById("summaryText").textContent =
+          `${stats.total_open} open • ${stats.pending_approvals} approvals`;
+
+        const hostSel = document.getElementById("hostFilter");
+        const prevHost = hostSel.value;
+        const hosts = Object.keys(stats.by_host).sort();
+        hostSel.innerHTML = `<option value="">All hosts</option>` +
+          hosts.map((h) => `<option value="${esc(h)}">${esc(h)} (${stats.by_host[h]})</option>`).join("");
+        if (hosts.includes(prevHost)) hostSel.value = prevHost;
+
+        visibleCardIds = [];
+        COLUMNS.forEach((col) => {
+          listRes.cards.filter((c) => c.status === col.key).forEach((c) => visibleCardIds.push(c.id));
+        });
+        const extra = listRes.cards.filter((c) => c.status === "kalm" || c.status === "snoozed");
+        extra.forEach((c) => visibleCardIds.push(c.id));
+        if (focusedIndex >= visibleCardIds.length) focusedIndex = visibleCardIds.length - 1;
+
+        const boardEl = document.getElementById("board");
+        boardEl.innerHTML = COLUMNS.map((col) => {
+          const items = listRes.cards.filter((c) => c.status === col.key);
+          return `
+            <div class="col">
+              <div class="col-head">
+                <span>${esc(col.label)}</span>
+                <span class="col-count">${items.length}</span>
+              </div>
+              <div class="cards">
+                ${items.length ? items.map(renderCard).join("") : `<div class="empty">Nothing here</div>`}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        const kalmSec = document.getElementById("kalmSection");
+        if (extra.length) {
+          kalmSec.style.display = "block";
+          document.getElementById("kalmGrid").innerHTML = extra.map(renderCard).join("");
+        } else {
+          kalmSec.style.display = "none";
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderEventMeta(ev) {
+      const conf = ev.data && typeof ev.data.confidence === "string" ? ev.data.confidence : "";
+      const confBadge = conf
+        ? `<span class="badge conf-${esc(conf)}">${esc(conf)}</span>`
+        : "";
+      return `
+        <div class="event-meta">
+          <span>${esc(ev.created_at)}</span>
+          <strong>${esc(ev.actor)}</strong>
+          <span>${esc(ev.event_type)}</span>
+          ${confBadge}
+        </div>
+      `;
+    }
+
+    function renderEventCommands(ev) {
+      if (!ev.data || !Array.isArray(ev.data.commands) || !ev.data.commands.length) return "";
+      return `<div>${ev.data.commands.map((cmd) => `<code class="cmd-chip">${esc(cmd)}</code>`).join("")}</div>`;
+    }
+
+    async function openDetail(id) {
+      currentCardId = id;
+      const detail = await api(`/api/cards/${encodeURIComponent(id)}`);
+      const c = detail.card;
+      const pendingApprovals = detail.approvals.filter((a) => a.state === "pending");
+
+      document.getElementById("detailBody").innerHTML = `
+        <div class="drawer-head">
+          <div>
+            <div style="color:var(--muted);font-size:0.8rem">${esc(c.id)} • ${esc(c.host)} • ${esc(c.status.toUpperCase())}</div>
+            <h2 style="margin:4px 0 0;font-size:1.15rem">${esc(c.title)}</h2>
+          </div>
+          <button onclick="document.getElementById('detailDialog').close()">Close</button>
+        </div>
+
+        <div class="badges" style="margin-bottom:10px">
+          <span class="badge sev-${esc(c.severity)}">${esc(c.severity.toUpperCase())}</span>
+          <span class="badge">${esc(c.kind)}</span>
+          <span class="badge">autonomy: ${esc(c.autonomy)}</span>
+          <span class="badge">source: ${esc(c.source)}</span>
+          ${c.service ? `<span class="badge">service: ${esc(c.service)}</span>` : ""}
+        </div>
+
+        ${c.summary ? `<pre>${esc(c.summary)}</pre>` : ""}
+        ${c.rca ? `<div style="margin-top:8px"><strong>RCA:</strong> ${esc(c.rca)}</div>` : ""}
+        ${c.fix_summary ? `<div style="margin-top:4px"><strong>Fix:</strong> ${esc(c.fix_summary)}</div>` : ""}
+
+        ${pendingApprovals.map((a) => `
+          <div class="approval-box" style="margin-top:10px">
+            <strong>Approval #${a.id} (${esc(a.risk)} risk)</strong> — ${esc(a.action)}
+            <pre style="margin:6px 0">${esc(a.plan)}</pre>
+            <div class="row-actions">
+              <button class="success" onclick="decide(${a.id}, 'approved')">Approve</button>
+              <button class="danger" onclick="decide(${a.id}, 'rejected')">Reject</button>
+            </div>
+          </div>
+        `).join("")}
+
+        <div class="row-actions" style="margin-top:12px">
+          ${c.status !== "kalm"
+            ? `<button class="success" onclick="resolvePrompt('${esc(c.id)}')">Mark KALM</button>`
+            : `<button onclick="reopenCard('${esc(c.id)}')">Reopen</button>`}
+          ${c.claimed_by ? `<button onclick="releaseCard('${esc(c.id)}')">Release Claim</button>` : ""}
+          <button onclick="copyWiki('${esc(c.id)}')">Copy Wiki MD</button>
+        </div>
+
+        ${c.status !== "kalm" ? `
+          <form onsubmit="submitNote(event, '${esc(c.id)}')" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
+            <select id="noteConf">
+              <option value="">note</option>
+              <option value="verified">verified</option>
+              <option value="hypothesis">hypothesis</option>
+              <option value="ruled_out">ruled_out</option>
+            </select>
+            <input id="noteInput" required style="flex:1;min-width:180px" placeholder="Add evidence / human note..." />
+            <button type="submit">Add Note</button>
+          </form>
+        ` : ""}
+
+        <h3 style="margin:16px 0 6px;font-size:0.9rem;color:var(--muted)">Timeline</h3>
+        <div class="timeline">
+          ${detail.events.map((ev) => `
+            <div class="event-row">
+              ${renderEventMeta(ev)}
+              <div>${esc(ev.body)}</div>
+              ${renderEventCommands(ev)}
+            </div>
+          `).join("")}
+        </div>
+      `;
+      document.getElementById("detailDialog").showModal();
+    }
+
+    function openMcpModal() {
+      const origin = window.location.origin;
+      const token = getToken();
+      const authFlag = token ? ` \\\n  --header "Authorization: Bearer ${token}"` : "";
+      const jsonSnippet = JSON.stringify({
+        mcpServers: {
+          panik: Object.assign(
+            { url: `${origin}/mcp` },
+            token ? { headers: { Authorization: `Bearer ${token}` } } : {},
+          ),
+        },
+      }, null, 2);
+
+      document.getElementById("mcpBody").innerHTML = `
+        <p style="margin-top:0;color:var(--muted);font-size:0.86rem">
+          Streamable HTTP MCP endpoint: <code>${esc(origin)}/mcp</code> • Skill: <a href="/skill" target="_blank" style="color:var(--blue)">/skill</a>
+        </p>
+        <div class="row-actions" style="margin-bottom:12px">
+          <button type="button" onclick="testNtfy()">Test ntfy Push</button>
+          <span id="ntfyStatus" style="color:var(--muted);font-size:0.83rem;align-self:center"></span>
+        </div>
+        <strong>Claude Code</strong>
+        <pre>claude mcp add --transport http panik ${esc(origin)}/mcp${esc(authFlag)}</pre>
+        <strong>JSON Client Config (Agents / Codex / Cursor)</strong>
+        <pre>${esc(jsonSnippet)}</pre>
+        <strong>Webhook Example (Generic)</strong>
+        <pre>curl -fsS -X POST ${esc(origin)}/webhooks/generic \\
+  -H 'Content-Type: application/json' \\
+  -d '{"title":"Service alert","host":"homelab-1","severity":"p1","kind":"service_down"}'</pre>
+      `;
+      document.getElementById("mcpDialog").showModal();
+    }
+
+    async function testNtfy() {
+      const statusEl = document.getElementById("ntfyStatus");
+      statusEl.textContent = "Sending...";
+      try {
+        const res = await api("/api/ntfy/test", { method: "POST" });
+        statusEl.textContent = res.ok
+          ? `Sent to topic "${res.topic}"`
+          : res.message || "Failed (check NTFY_URL)";
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    }
+
+    async function decide(approvalId, state) {
+      const note = prompt(`Optional note for ${state}:`) || undefined;
+      await api(`/api/approvals/${approvalId}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ state, decidedBy: getActor(), note }),
+      });
+      await refresh();
+      if (currentCardId) await openDetail(currentCardId);
+    }
+
+    async function resolvePrompt(id) {
+      const fixSummary = prompt("Fix summary (required):");
+      if (!fixSummary) return;
+      const rca = prompt("Root cause (optional):") || undefined;
+      await api(`/api/cards/${encodeURIComponent(id)}/resolve`, {
+        method: "POST",
+        body: JSON.stringify({ actor: getActor(), fixSummary, rca }),
+      });
+      await refresh();
+      await openDetail(id);
+    }
+
+    async function reopenCard(id) {
+      await api(`/api/cards/${encodeURIComponent(id)}/reopen`, {
+        method: "POST",
+        body: JSON.stringify({ actor: getActor() }),
+      });
+      await refresh();
+      await openDetail(id);
+    }
+
+    async function releaseCard(id) {
+      await api(`/api/cards/${encodeURIComponent(id)}/release`, {
+        method: "POST",
+        body: JSON.stringify({ actor: getActor() }),
+      });
+      await refresh();
+      await openDetail(id);
+    }
+
+    async function submitNote(ev, id) {
+      ev.preventDefault();
+      const input = document.getElementById("noteInput");
+      const conf = document.getElementById("noteConf").value || undefined;
+      await api(`/api/cards/${encodeURIComponent(id)}/evidence`, {
+        method: "POST",
+        body: JSON.stringify({ actor: getActor(), body: input.value, confidence: conf }),
+      });
+      input.value = "";
+      await refresh();
+      await openDetail(id);
+    }
+
+    async function copyWiki(id) {
+      const data = await api(`/api/cards/${encodeURIComponent(id)}/wiki`);
+      await navigator.clipboard.writeText(data.markdown);
+      alert(`Copied wiki postmortem (${data.filename}) to clipboard`);
+    }
+
+    document.getElementById("newBtn").onclick = () => document.getElementById("newDialog").showModal();
+    document.getElementById("mcpBtn").onclick = openMcpModal;
+    document.getElementById("helpBtn").onclick = () => document.getElementById("helpDialog").showModal();
+    document.getElementById("refreshBtn").onclick = refresh;
+    document.getElementById("hostFilter").onchange = refresh;
+    document.getElementById("kindFilter").onchange = refresh;
+    document.getElementById("searchInput").oninput = refresh;
+    document.getElementById("showKalm").onchange = refresh;
+
+    document.addEventListener("keydown", (ev) => {
+      const tag = (ev.target && ev.target.tagName) || "";
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      const anyDialogOpen = Boolean(document.querySelector("dialog[open]"));
+
+      if (inInput || anyDialogOpen) return;
+
+      if (ev.key === "/") {
+        ev.preventDefault();
+        document.getElementById("searchInput").focus();
+      } else if (ev.key === "j") {
+        if (!visibleCardIds.length) return;
+        focusedIndex = Math.min(visibleCardIds.length - 1, focusedIndex + 1);
+        updateFocusStyles();
+      } else if (ev.key === "k") {
+        if (!visibleCardIds.length) return;
+        focusedIndex = Math.max(0, focusedIndex - 1);
+        updateFocusStyles();
+      } else if (ev.key === "Enter" || ev.key === "o") {
+        if (focusedIndex >= 0 && visibleCardIds[focusedIndex]) {
+          openDetail(visibleCardIds[focusedIndex]);
+        }
+      } else if (ev.key === "n") {
+        ev.preventDefault();
+        document.getElementById("newDialog").showModal();
+      } else if (ev.key === "m") {
+        openMcpModal();
+      } else if (ev.key === "r") {
+        refresh();
+      } else if (ev.key === "?") {
+        document.getElementById("helpDialog").showModal();
+      }
+    });
+
+    document.getElementById("newForm").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(ev.target);
+      await api("/api/cards", {
+        method: "POST",
+        body: JSON.stringify({
+          title: fd.get("title"),
+          host: fd.get("host") || "fleet",
+          service: fd.get("service") || undefined,
+          kind: fd.get("kind"),
+          severity: fd.get("severity"),
+          summary: fd.get("summary") || "",
+          source: "ui",
+          actor: getActor(),
+        }),
+      });
+      ev.target.reset();
+      document.getElementById("newDialog").close();
+      await refresh();
+    };
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+services:
+  panik:
+    build: .
+    container_name: panik
+    restart: unless-stopped
+    ports:
+      - "4911:4911"
+    environment:
+      PORT: "4911"
+      HOST: "0.0.0.0"
+      DB_PATH: "/data/panik.db"
+      PANIK_PUBLIC_URL: "${PANIK_PUBLIC_URL:-http://localhost:4911}"
+      PANIK_API_TOKEN: "${PANIK_API_TOKEN:-}"
+      NTFY_URL: "${NTFY_URL:-}"
+      NTFY_TOPIC: "${NTFY_TOPIC:-homelab-alerts}"
+      NTFY_TOKEN: "${NTFY_TOKEN:-}"
+      DEFAULT_LEASE_MINUTES: "${DEFAULT_LEASE_MINUTES:-30}"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:4911/healthz'); if (!r.ok) process.exit(1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

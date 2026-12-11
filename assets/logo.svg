@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>panik</title>
+  <defs>
+    <linearGradient id="panik-bg" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#panik-bg)"/>
+  <rect x="10" y="10" width="236" height="236" rx="48" stroke="#FDA4AF" stroke-opacity="0.25" stroke-width="4"/>
+
+  <!-- Terminal frame -->
+  <rect x="44" y="54" width="168" height="148" rx="28" fill="#11131B"/>
+
+  <!-- Prompt chevron (>_ ) -->
+  <path d="M74 100l24 22-24 22" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M108 148h26" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Mint heartbeat pulse (PANIK -> KALM) -->
+  <path d="M142 126h14l11-28 14 52 11-24h16" stroke="#34D399" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
