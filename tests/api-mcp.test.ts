@@ -53,9 +53,10 @@ describe("HTTP API & Streamable MCP", () => {
   test("serves healthz, UI, REST workflow, and webhooks", async () => {
     const healthRes = await fetch(`${baseUrl}/healthz`);
     expect(healthRes.status).toBe(200);
-    const health = (await healthRes.json()) as { ok: boolean; vibe: string };
+    const health = (await healthRes.json()) as { ok: boolean; vibe: string; quip: string };
     expect(health.ok).toBe(true);
     expect(health.vibe).toBe("KALM");
+    expect(health.quip).toContain("Zero fires");
 
     const uiRes = await fetch(`${baseUrl}/`);
     expect(uiRes.status).toBe(200);

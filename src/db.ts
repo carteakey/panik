@@ -1078,8 +1078,16 @@ export class PanikStore {
       vibe = "MILD PANIK";
     }
 
+    const quip =
+      vibe === "FULL PANIK"
+        ? "Everything is on fire. Coffee required."
+        : vibe === "MILD PANIK"
+          ? "Mildly borked. Agents are on it."
+          : "Zero fires. Inner peace achieved.";
+
     return {
       vibe,
+      quip,
       total_open: totalOpen,
       by_status: byStatus,
       by_host: byHost,

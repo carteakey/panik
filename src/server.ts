@@ -92,7 +92,13 @@ export function createApp(opts: { store: PanikStore; config: PanikConfig }) {
     try {
       if (method === "GET" && path === "/healthz") {
         const stats = store.getStats();
-        return json({ ok: true, service: "panik", vibe: stats.vibe, total_open: stats.total_open });
+        return json({
+          ok: true,
+          service: "panik",
+          vibe: stats.vibe,
+          quip: stats.quip,
+          total_open: stats.total_open,
+        });
       }
 
       if (method === "GET" && path === "/") {

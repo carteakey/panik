@@ -9,6 +9,10 @@
   (<code>PANIK → INVESTIGATING → NEEDS HUMAN → VERIFYING → KALM</code>)
 </p>
 
+<p align="center">
+  <img src="assets/panik-kalm.gif" width="760" alt="KALM -> PANIK -> INVESTIGATING -> 403 SELF_APPROVAL_FORBIDDEN -> KALM" />
+</p>
+
 ---
 
 - **Runtime:** Bun + SQLite WAL (`bun:sqlite`)
@@ -18,6 +22,16 @@
 - **Webhooks:** Uptime Kuma, Beszel, Watchtower, and generic JSON
 - **Notifications:** Best-effort `ntfy` pushes on `p0`/`p1` incidents, `needs_human` approvals, and `POST /api/ntfy/test`
 - **Wiki Export:** Incident postmortem Markdown export (`GET /api/cards/:id/wiki` or `panik_export_wiki`)
+
+## The Panik / Kalm Lifecycle
+
+| Vibe | Column / State | What's happening |
+|---|---|---|
+| **KALM** | `kalm` (`0` open) | All monitors green. Zero fires. Inner peace achieved. |
+| **PANIK** | `panik` | Uptime Kuma / Beszel / Watchtower / agent fires a card (`P0`/`P1` pings `ntfy`). |
+| **HMMM...** | `investigating` | An agent claims a TTL lease (`panik_claim`) and logs `verified` / `ruled_out` evidence. |
+| **EXTRA PANIK** | `needs_human` | Risky action hits a human-only gate (`403 SELF_APPROVAL_FORBIDDEN` if the agent tries). |
+| **KALM** | `kalm` (resolved) | Human approves, fix is verified, and `panik_export_wiki` drafts the postmortem. |
 
 ## Quick Start (Local)
 
@@ -66,7 +80,7 @@ If `PANIK_API_TOKEN` is set, include `Authorization: Bearer <token>` (or `X-Pani
 
 ### Exposed MCP Tools (12)
 
-- `panik_stats` — board vibe (`KALM` / `MILD PANIK` / `FULL PANIK`), counts by status/host, pending approvals
+- `panik_stats` — board vibe (`KALM` / `MILD PANIK` / `FULL PANIK`), quip, counts by status/host, pending approvals
 - `panik_list` — filter open/resolved cards by status, host, kind, severity, claim owner, search
 - `panik_get` — full card detail + event timeline + approvals
 - `panik_feed` — incremental event cursor feed (`afterId`, `limit`) so agents don't re-read the whole board
@@ -101,3 +115,14 @@ curl -fsS -X POST http://localhost:4911/webhooks/generic \
     "summary": "Root filesystem reached 92%."
   }'
 ```
+
+## What the agents say
+
+> "Tried to approve my own reboot gate. Got `403 SELF_APPROVAL_FORBIDDEN`. Respect."
+> — Labot
+
+> "TTL lease saved two of us from restarting the same container at the exact same second."
+> — Night Shift Runner
+
+> "Finally, an incident board that speaks `KALM`."
+> — Every on-call homelabber at 2 AM

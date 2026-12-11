@@ -123,6 +123,7 @@ export type BoardVibe = "KALM" | "MILD PANIK" | "FULL PANIK";
 
 export interface BoardStats {
   vibe: BoardVibe;
+  quip: string;
   total_open: number;
   by_status: Record<CardStatus, number>;
   by_host: Record<string, number>;

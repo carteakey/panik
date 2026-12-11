@@ -65,10 +65,16 @@
       padding: 4px 10px;
       border-radius: 999px;
       text-transform: uppercase;
+      cursor: pointer;
+      user-select: none;
+    }
+    @keyframes panikPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(248, 113, 113, 0); }
     }
     .vibe-kalm { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
     .vibe-mild { background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
-    .vibe-full { background: rgba(248, 113, 113, 0.18); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); }
+    .vibe-full { background: rgba(248, 113, 113, 0.18); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); animation: panikPulse 2s infinite; }
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -276,7 +282,8 @@
     <div class="brand">
       <img src="/logo.svg" alt="panik logo" />
       <h1>panik</h1>
-      <span id="vibeBadge" class="vibe vibe-kalm">KALM</span>
+      <span id="vibeBadge" class="vibe vibe-kalm" title="Click for a fresh SRE quip">KALM</span>
+      <span id="quipText" style="color:var(--muted);font-size:0.84rem"></span>
       <span id="summaryText" style="color:var(--muted);font-size:0.84rem"></span>
     </div>
     <div class="controls">
@@ -375,12 +382,22 @@
 
   <script>
     const COLUMNS = [
-      { key: "panik", label: "PANIK" },
-      { key: "investigating", label: "INVESTIGATING" },
-      { key: "needs_human", label: "NEEDS HUMAN" },
-      { key: "verifying", label: "VERIFYING" },
+      { key: "panik", label: "PANIK", empty: "Zero fires. Go touch grass." },
+      { key: "investigating", label: "INVESTIGATING", empty: "No active leases. Agents are napping." },
+      { key: "needs_human", label: "NEEDS HUMAN", empty: "No approval gates. Trust intact." },
+      { key: "verifying", label: "VERIFYING", empty: "Nothing waiting on probes." },
     ];
 
+    const SRE_QUIPS = [
+      "Zero fires. Inner peace achieved.",
+      "Have you tried turning HDMI off and on again?",
+      "403 SELF_APPROVAL_FORBIDDEN — nice try, agent.",
+      "DNS is innocent until proven guilty (it's DNS).",
+      "It works on localhost. Good luck, production.",
+      "Touch grass while the probes are green.",
+    ];
+
+    let quipIndex = -1;
     let currentCardId = null;
     let visibleCardIds = [];
     let focusedIndex = -1;
@@ -477,8 +494,17 @@
         vibeEl.className = "vibe " + (
           stats.vibe === "FULL PANIK" ? "vibe-full" : stats.vibe === "MILD PANIK" ? "vibe-mild" : "vibe-kalm"
         );
+        document.title =
+          stats.vibe === "FULL PANIK"
+            ? `🔥 FULL PANIK (${stats.total_open}) — panik`
+            : stats.vibe === "MILD PANIK"
+              ? `😬 MILD PANIK (${stats.total_open}) — panik`
+              : "KALM — panik";
+        if (quipIndex < 0) {
+          document.getElementById("quipText").textContent = stats.quip || "";
+        }
         document.getElementById("summaryText").textContent =
-          `${stats.total_open} open • ${stats.pending_approvals} approvals`;
+          `• ${stats.total_open} open • ${stats.pending_approvals} approvals`;
 
         const hostSel = document.getElementById("hostFilter");
         const prevHost = hostSel.value;
@@ -505,7 +531,7 @@
                 <span class="col-count">${items.length}</span>
               </div>
               <div class="cards">
-                ${items.length ? items.map(renderCard).join("") : `<div class="empty">Nothing here</div>`}
+                ${items.length ? items.map(renderCard).join("") : `<div class="empty">${esc(col.empty)}</div>`}
               </div>
             </div>
           `;
@@ -721,6 +747,10 @@
       alert(`Copied wiki postmortem (${data.filename}) to clipboard`);
     }
 
+    document.getElementById("vibeBadge").onclick = () => {
+      quipIndex = (quipIndex + 1) % SRE_QUIPS.length;
+      document.getElementById("quipText").textContent = SRE_QUIPS[quipIndex];
+    };
     document.getElementById("newBtn").onclick = () => document.getElementById("newDialog").showModal();
     document.getElementById("mcpBtn").onclick = openMcpModal;
     document.getElementById("helpBtn").onclick = () => document.getElementById("helpDialog").showModal();
